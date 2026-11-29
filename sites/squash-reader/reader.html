@@ -18,7 +18,12 @@
     <a class="brand" href="/" aria-label="壁球賽程查詢首頁"><svg viewBox="0 0 32 36" aria-hidden="true"><path d="M3 3h26v30H3zM3 13h26M16 13v20M3 23h26"/></svg><span>壁球賽場<small>賽程與完賽成績</small></span></a>
     <div class="connection"><span id="connection" role="status">讀取賽程中</span><button id="refresh" type="button">更新</button></div>
   </header>
-  <nav class="page-nav" aria-label="主要功能"><a data-page-link="schedule" href="/schedule">預定時間</a><a data-page-link="bracket" href="/brackets">各組賽程</a><a data-page-link="results" href="/results">完賽成績</a></nav>
+  <nav class="page-nav" aria-label="主要功能">
+    <a data-page-link="schedule" href="/schedule">預定時間</a>
+    <a data-page-link="bracket" href="/brackets">各組賽程</a>
+    <a data-page-link="results" href="/results">完賽成績</a>
+    <a href="/court-board">場館叫場看板</a>
+  </nav>
   <main class="sheet" id="reader-top" tabindex="-1">
     <section class="match-hero" aria-labelledby="hero-title">
       <div class="hero-copy"><h1 id="hero-title">預定時間</h1><p id="event-name" class="event-name">壁球賽事</p><p id="page-description" class="page-description">輸入選手姓名或場號，查看當日預定時間與完賽成績。</p><span class="page-disclaimer">模擬示範・以主辦公告為準</span></div>
@@ -47,7 +52,12 @@
 </details>
     <footer><a class="footer-brand" href="#reader-top">回到頁首 ↑</a><span id="updated">尚未取得資料</span><span id="revision"></span><p>Asia/Taipei · 公開資料唯讀 · 賽程與成績以主辦正式公告為準</p></footer>
   </main>
-  <nav class="page-dock" aria-label="手機主要功能"><a data-page-link="schedule" href="/schedule">預定時間</a><a data-page-link="bracket" href="/brackets">各組賽程</a><a data-page-link="results" href="/results">完賽成績</a></nav>
+  <nav class="page-dock" aria-label="手機主要功能">
+    <a data-page-link="schedule" href="/schedule">預定時間</a>
+    <a data-page-link="bracket" href="/brackets">各組賽程</a>
+    <a data-page-link="results" href="/results">完賽成績</a>
+    <a href="/court-board"><span>場館<wbr>叫場看板</span></a>
+  </nav>
 
 </body>
 </html>
