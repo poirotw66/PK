@@ -35,6 +35,12 @@ export function stateSearch(state) {
   return '?' + params.toString();
 }
 
+export function scheduleFilterSearch(search) {
+  const {player, search: query, date, division} = queryState(search);
+  const filters = stateSearch({player, search: query, date, division});
+  return filters === '?' ? '' : filters;
+}
+
 // Compare instants rather than timestamp strings with potentially different offsets.
 export function orderedMatches(matches, courtOrder = new Map()) {
   const instant = match => Number.isFinite(Date.parse(match.planned_start_at)) ? Date.parse(match.planned_start_at) : Infinity;

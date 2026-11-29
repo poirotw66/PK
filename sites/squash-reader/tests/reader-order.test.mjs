@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {orderedMatches, courtMatches, queryState, stateSearch} from '../reader-state.mjs';
+import {orderedMatches, courtMatches, queryState, scheduleFilterSearch, stateSearch} from '../reader-state.mjs';
 
 test('mixed timezone offsets are ordered by their actual instant',()=>{
   const matches=[{code:'M3',planned_start_at:'2026-10-24T09:00:00+08:00'},{code:'M1',planned_start_at:'2026-10-24T00:00:00Z'},{code:'M2',planned_start_at:'2026-10-24T08:00:00+08:00'}];
@@ -46,4 +46,16 @@ test('court board keeps multiple active matches visible for operator conflict re
 test('court board URLs restore the view with filters', () => {
   const state = {view:'courts', court:'a', date:'2026-11-02', division:'d', player:'', search:''};
   assert.deepEqual(queryState(stateSearch(state)), state);
+});
+
+test('returning from the venue board carries only valid schedule filter fields', () => {
+  const search = new URLSearchParams({q:'合成選手 + &',date:'2030-01-02',division:'d',view:'courts',next:'https://example.test'});
+  const filters = scheduleFilterSearch('?' + search);
+  assert.deepEqual(Object.fromEntries(new URLSearchParams(filters)), {
+    q:'合成選手 + &', date:'2030-01-02', division:'d',
+  });
+  assert.equal(scheduleFilterSearch(filters.slice(1)), filters);
+  assert.equal(scheduleFilterSearch('player=SyntheticPlayer001&q=2'), '?player=SyntheticPlayer001');
+  assert.equal(scheduleFilterSearch('next=//example.test'), '');
+  assert.equal(scheduleFilterSearch(''), '');
 });

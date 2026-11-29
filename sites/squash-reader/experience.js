@@ -343,6 +343,10 @@ function applyPageUi() {
     if(target===page)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
     link.href=pageHref(target,$('division').value?'?division='+encodeURIComponent($('division').value):'');
   }
+  const filters = scheduleFilterSearch(location.search);
+  for (const link of document.querySelectorAll('[data-court-board-link]')) {
+    link.href = '/court-board' + (filters ? '#' + filters.slice(1) : '');
+  }
   $('filter-home').hidden=page!=='bracket';
 }
 applyPageUi();
