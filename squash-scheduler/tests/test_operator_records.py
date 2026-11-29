@@ -228,6 +228,8 @@ def test_backup_roundtrip_preserves_history_sources_assets_and_current_workspace
         archive = create_backup(repo)
         metadata = inspect_backup(archive)
         restored = restore_backup(repo, archive, "Justin", "還原演練")
+    with zipfile.ZipFile(archive) as handle:
+        assert ".write.lock" not in handle.namelist()
     assert metadata["revision_count"] == 2
     assert metadata["event_name"] == "虛構測試賽"
     target = Path(restored["workspace"])
@@ -238,7 +240,8 @@ def test_backup_roundtrip_preserves_history_sources_assets_and_current_workspace
     assert Repository(target).load(original.id).id == original.id
     assert (repo.root / "working/current.json").read_bytes() == before
     assert (repo.root / "operator-restores" / (restored["restore_id"] + ".json")).is_file()
-    assert not (target / ".write.lock").exists()
+    with Repository(target).lock():
+        assert Repository(target).load().id == metadata["current_revision_id"]
 
 
 def test_backup_does_not_recurse_into_existing_backup_or_restored_workspace(repo):

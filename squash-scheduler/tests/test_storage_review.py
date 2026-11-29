@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import subprocess
+import sys
 from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
@@ -294,9 +296,52 @@ def test_single_writer_lock_conflict_and_exception_cleanup(tmp_path):
         with pytest.raises(RepositoryError, match="locked"), Repository(repository.root).lock():
             pytest.fail("Second writer acquired the same tournament")
         raise RuntimeError("synthetic failure")
-    assert not (repository.root / ".write.lock").exists()
     with repository.lock():
-        assert (repository.root / ".write.lock").exists()
+        pass
+
+
+def test_save_after_writer_exits_without_releasing_lock(tmp_path, snapshot):
+    repository = Repository(tmp_path / "tournament")
+    initial = save(repository, snapshot)
+    writer_script = """
+import os
+import subprocess
+import sys
+from pathlib import Path
+from squash_scheduler.storage.repository import Repository, RepositoryError
+
+def repository():
+    return Repository(Path(sys.argv[1]))
+
+if sys.argv[2] == 'contender':
+    try:
+        with repository().lock():
+            raise AssertionError('Second process acquired the write lock')
+    except RepositoryError as exc:
+        assert 'locked' in str(exc)
+else:
+    with repository().lock():
+        subprocess.run([sys.executable, '-c', sys.argv[3], sys.argv[1], 'contender'], check=True)
+        os._exit(23)
+"""
+    writer = subprocess.run(
+        [sys.executable, "-c", writer_script, str(repository.root), "writer", writer_script],
+        check=False,
+        timeout=15,
+    )
+    assert writer.returncode == 23
+
+    reopened = Repository(repository.root)
+    updated = save(reopened, reopened.load(), initial.id)
+    assert updated.parent_id == initial.id
+    assert reopened.load().id == updated.id
+
+
+def test_save_with_legacy_lock_file(tmp_path, snapshot):
+    repository = Repository(tmp_path)
+    (tmp_path / ".write.lock").write_text("12345", encoding="utf-8")
+    saved = save(repository, snapshot)
+    assert repository.load().id == saved.id
 
 
 def test_failed_atomic_replace_preserves_existing_document_and_cleans_temporary_file(

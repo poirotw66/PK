@@ -25,28 +25,22 @@ The reader accepts `/sync/cloud-publish` only with the dedicated Sites runtime s
 
 A monotonic source sequence and conditional R2 pointer prevent replay and concurrent overwrite. After the first accepted cloud message, legacy `/sync/update` and `/sync/heartbeat` requests cannot replace the cloud-controlled state. Deploying this code alone does not change the current published schedule or start matches.
 
-The prominent current-court area displays all courts independently of search filters. Scheduled time and administrator-confirmed actual start are distinct. The existing ten-second polling retrieves updates; connection failures retain the last successful data.
+The reader polls for published updates every ten seconds. If the connection fails, it keeps the last successfully loaded data and shows the connection status.
 
 `node --test tests/*.test.mjs` checks the built Worker. Local preview supports `PORT` (default 8780) and an optional `PREVIEW_SNAPSHOT` file for matching synthetic integration fixtures. Preview secrets are test-only literals and are never used in production.
 
-## Feature pages and automatic standings
+## Schedule, results, and group standings
 
-The reader has separate `/live`, `/schedule`, `/brackets` and `/standings` pages,
-with mobile navigation and backwards-compatible shared links. Active-court scores
-refresh through a separate two-second read-only channel. Personal schedule changes
-remain highlighted until acknowledged.
+- `預定時間` (`/schedule`) shows scheduled matches and supports search by player name or match number.
+- `完賽成績` (`/results`) shows confirmed results, including individual game scores. Old `/live` links open this page.
+- `各組賽程` (`/brackets`) shows matchups, results, and pool standings for the selected division. Old `/standings` links open this page.
 
-Confirmed cloud results automatically rebuild affected pool points, wins, losses,
-game totals and numeric ranks. Incomplete pools show provisional ranks. Two-player
-ties use head-to-head, then game difference and point difference; unresolved ties
-share a numeric rank. Complete pools without unresolved ties finish automatically.
-Stage rules are exported from the synthetic workspace, shared by Worker and reader.
-Repeated publications do not accumulate statistics. Existing non-cloud manual
-decisions are preserved; assigning later-round players is a separate operation.
+The `/public/live-scores.json` endpoint remains available for compatibility. The reader displays scores from confirmed results.
+
+Confirmed cloud results automatically update the affected pools' points and rankings. Incomplete pools show provisional ranks. For players tied on pool points, use only the matches between those players. Compare games won divided by games lost first, then points won divided by points lost. Players who remain tied share a rank, and the tournament staff determines their final order. Tournament staff also confirms who advances.
+
+The build exports the workspace's stage rules for the Worker and reader. Repeated publications recalculate from the confirmed results and preserve manual decisions recorded outside the cloud workflow.
 
 Run all reader checks with `node --test tests/*.test.mjs` after building.
 
-The reader stores published snapshots and scores in R2 under the bundled
-workspace ID. A replacement workspace starts with its own bundled schedule
-and empty live scores. The management console must publish the same match IDs
-and codes before live synchronization can resume.
+The reader stores published snapshots in R2 under the bundled workspace ID. A replacement workspace starts with its own bundled schedule. The management console must publish matching workspace IDs, match IDs, and match codes to synchronize updates.

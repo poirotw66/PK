@@ -24,6 +24,11 @@ jobs:
         run: |
           python -m pip install uv
           uv sync --frozen --extra dev
+      - name: Build admin bundles for scheduler tests
+        working-directory: sites/squash-admin
+        run: |
+          npm run install:ci
+          ./node_modules/.bin/esbuild lib/encouragement-model.ts lib/coach-rules-model.ts lib/local-return-model.ts lib/local-update-model.ts --bundle --platform=node --format=esm --outdir=outputs --out-extension:.js=.mjs
       - name: Run portable scheduler tests
         working-directory: squash-scheduler
         run: >-
@@ -36,6 +41,9 @@ jobs:
           tests/test_local_workflow_rules.py
           tests/test_local_workflow_small_groups.py
           tests/test_cloud_handoff.py tests/test_cloud_live.py tests/test_cloud_advancement.py tests/test_start_local.py
+          tests/test_coach_tiebreak.py tests/test_coach_cloud.py
+          tests/test_cloud_encouragement.py tests/test_entry_change_review.py
+          tests/test_storage_review.py
       - name: Generate synthetic inputs only
         working-directory: squash-scheduler
         run: uv run python examples/run_demo.py --output output/anonymous-demo --no-pdf
@@ -52,6 +60,22 @@ jobs:
           path: |
             sites/squash-reader/dist/server/index.js
             sites/squash-reader/dist/public
+  windows-workspace-lock:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: squash-scheduler
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install locked dependencies
+        run: |
+          python -m pip install uv
+          uv sync --frozen --extra dev
+      - name: Verify lock contention and crash recovery
+        run: uv run python -m pytest -q tests/test_storage_review.py -k "single_writer_lock or writer_exits or legacy_lock_file"
   admin-handoff:
     needs: verify
     runs-on: ubuntu-latest
