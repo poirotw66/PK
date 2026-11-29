@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
 import shutil
+import sys
 import tempfile
 import time
 from collections.abc import Iterator
@@ -13,6 +15,11 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 from uuid import UUID
+
+if sys.platform == "win32":
+    import msvcrt
+else:
+    import fcntl
 
 from ..domain.models import Snapshot, canonical_hash, canonical_json, content_hash, new_id, utcnow
 
@@ -67,16 +74,25 @@ class Repository:
     def lock(self) -> Iterator[None]:
         self.root.mkdir(parents=True, exist_ok=True)
         lockfile = self.root / ".write.lock"
+        # Keep the file in place so every writer locks the same file.
+        fd = os.open(lockfile, os.O_CREAT | os.O_RDWR, 0o666)
         try:
-            fd = os.open(lockfile, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-        except FileExistsError as exc:
-            raise RepositoryError("Tournament is locked by another writer") from exc
-        try:
-            with os.fdopen(fd, "w") as handle:
-                handle.write(str(os.getpid()))
-            yield
+            try:
+                if sys.platform == "win32":
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                else:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError as exc:
+                if exc.errno not in (errno.EACCES, errno.EWOULDBLOCK):
+                    raise
+                raise RepositoryError("Tournament is locked by another writer") from exc
+            try:
+                yield
+            finally:
+                if sys.platform == "win32":
+                    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
         finally:
-            lockfile.unlink(missing_ok=True)
+            os.close(fd)
 
     def load(self, revision_id: str | None = None) -> Snapshot:
         if revision_id:
