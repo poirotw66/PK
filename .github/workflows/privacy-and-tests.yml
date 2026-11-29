@@ -24,6 +24,11 @@ jobs:
         run: |
           python -m pip install uv
           uv sync --frozen --extra dev
+      - name: Build admin bundles for scheduler tests
+        working-directory: sites/squash-admin
+        run: |
+          npm run install:ci
+          ./node_modules/.bin/esbuild lib/encouragement-model.ts lib/coach-rules-model.ts lib/local-return-model.ts lib/local-update-model.ts --bundle --platform=node --format=esm --outdir=outputs --out-extension:.js=.mjs
       - name: Run portable scheduler tests
         working-directory: squash-scheduler
         run: >-
