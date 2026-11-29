@@ -1,3 +1,8 @@
+import {scheduleFilterSearch} from './reader-state.mjs';
+
+const returnLink = document.querySelector('#return-schedule');
+returnLink.href = '/schedule' + scheduleFilterSearch(location.hash.slice(1));
+
 const grid = document.querySelector('#courts');
 const template = document.querySelector('#court');
 const status = document.querySelector('#status');

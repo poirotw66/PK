@@ -111,7 +111,7 @@ def main() -> None:
     script = replace_once(script, "(!query || [m.code, m.side_a.name, m.side_b.name].some(v => v.toLocaleLowerCase().includes(query)))", "matchesReaderQuery(m, query)")
     script = replace_once(script, "$('reader-navigation').open = !compactNavigation.matches;", "$('reader-navigation').open = false;")
     script = "import {SeenSchedules, playerSchedule, changeDescription} from './schedule-changes.mjs';\n" + script
-    script = "import {playerNames, matchesPlayer, queryState, stateSearch, orderedMatches, courtMatches} from './reader-state.mjs';\n" + script
+    script = "import {playerNames, matchesPlayer, queryState, stateSearch, scheduleFilterSearch, orderedMatches, courtMatches} from './reader-state.mjs';\n" + script
     script = replace_once(script, "hashView() || 'schedule'", "hashView() || queryState(location.search).view")
     script = replace_once(script, "return data.matches.filter(m =>", "return data.matches.filter(m => (!selectedPlayer || matchesPlayer(m, selectedPlayer)) &&")
     script = replace_once(script, "  render();\n}\n\nfunction connection", "  prepareReaderState();\n  render();\n}\n\nfunction connection")

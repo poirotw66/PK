@@ -91,7 +91,7 @@ body[data-page=bracket] .filter-selects label,body[data-page=standings] .filter-
  .schedule-first .ticket-grid{grid-template-columns:minmax(0,1fr)}
  .page-dock{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.35fr);position:fixed;bottom:0;left:0;right:0;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #bbcdbd;z-index:40;gap:4px}
  .page-dock a{font-size:18px;min-height:60px;line-height:1.3;padding:8px 2px;text-align:center;white-space:nowrap}
- .page-dock a[href="/court-board"]{white-space:normal;word-break:keep-all}
+ .page-dock a[data-court-board-link]{white-space:normal;word-break:keep-all}
  .page-dock a[aria-current=page]{background:#1c4637;color:#fff}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
