@@ -64,7 +64,15 @@ h1 {
 #status[data-state="offline"] { color: #ffca80; }
 #updated { white-space: nowrap; }
 
-button {
+.board-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.board-actions > * {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 44px;
   padding: 0.4rem 0.85rem;
   border: 1px solid var(--line);
@@ -72,10 +80,11 @@ button {
   background: #182c40;
   color: inherit;
   font: inherit;
+  text-decoration: none;
   cursor: pointer;
 }
-button:hover { background: #253e56; }
-button:active { transform: translateY(1px); }
+.board-actions > :hover { background: #253e56; }
+.board-actions > :active { transform: translateY(1px); }
 :focus-visible { outline: 3px solid var(--court-accent); outline-offset: 4px; }
 
 #courts {
