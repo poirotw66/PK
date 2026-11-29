@@ -4,7 +4,7 @@ import type { Tournament } from "../lib/schedule/schema";
 import type { QuickMatch } from "./quick-result-row";
 
 type CourtQueue = {id:string;name:string;matches:QuickMatch[];blocked_reason?:string|null};
-type Control = {revision:string;sequence:number;dispatch:{courts:CourtQueue[];unassigned:QuickMatch[];completed:QuickMatch[]}};
+type Control = {revision:string;sequence:number;pending:boolean;public_url:string|null;dispatch:{courts:CourtQueue[];unassigned:QuickMatch[];completed:QuickMatch[]}};
 const reference = (value:string|null) => value ? new Date(value).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}) : "尚無參考時間";
 const courtButton = (court:CourtQueue) => court.name.replace(/\s*場地\s*$/u,"");
 export default function DispatchBoard({ state, revision, api, onChanged }: {
@@ -50,6 +50,8 @@ export default function DispatchBoard({ state, revision, api, onChanged }: {
     const unassigned=data?.dispatch.unassigned??[];
     return <section className="dispatch-workspace" aria-labelledby="dispatch-title">
         <div className="dispatch-intro"><h2 id="dispatch-title">現場場地安排</h2><p>從場次清單選擇場地，依序加入待賽名單。每場地最多安排接下來三場，參考時間保持原排程。頁面開啟時每 15 秒核對最新完賽與候場順序。</p></div>
+        {data?.public_url&&<p><a href={new URL("/court-board",data.public_url).href} target="_blank" rel="noreferrer">開啟場館叫場看板</a></p>}
+        {data?.pending&&<p role="status" className="quick-sync-note">場地安排已保存，公開看板正在等待同步。 <button type="button" disabled={busy} onClick={async()=>{try{await api("sync-retry",{});await refresh();}catch(error){setError(error instanceof Error?error.message:"同步未完成。");}}}>重試同步</button></p>}
         {refreshError&&<p role="status" className="notice error">場地列表暫未更新，仍顯示上次資料。{refreshError} <button type="button" disabled={busy} onClick={()=>void refresh().catch(()=>{})}>重試更新場地</button></p>}
         {error&&<p role="alert" className="notice error">{error}</p>}{message&&<p role="status" className="notice success">{message}</p>}
         <div className="dispatch-courts">{courts.map(court=><section className="dispatch-court" key={court.id} aria-labelledby={`dispatch-${court.id}`}><div className="dispatch-court-heading"><h3 id={`dispatch-${court.id}`}>{court.name}</h3><span>{court.matches.length}／3 場</span></div>

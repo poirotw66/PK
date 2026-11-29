@@ -174,7 +174,8 @@ async function cloudPublish(request, env) {
     catch {
         return json({ error: 'Invalid JSON' }, 400);
     }
-    if (!exact(value, [...fields, ...(Object.hasOwn(value ?? {},'operation') ? ['operation'] : []), ...(Object.hasOwn(value ?? {},'encouragement_draws') ? ['encouragement_draws'] : [])]) || value.source_id !== env.PUBLISH_SOURCE_ID || !Number.isSafeInteger(value.sequence) || value.sequence < 1 || typeof value.schedule_revision !== 'string' || !value.schedule_revision || !iso(value.created_at) || !iso(value.published_at) || value.live_updated_at !== null && !iso(value.live_updated_at) || Date.parse(value.created_at) > Date.now() + 120000 || !Array.isArray(value.matches))
+    const optionalFields = ['operation', 'encouragement_draws', 'court_queues'].filter(key => Object.hasOwn(value ?? {}, key));
+    if (!exact(value, [...fields, ...optionalFields]) || value.source_id !== env.PUBLISH_SOURCE_ID || !Number.isSafeInteger(value.sequence) || value.sequence < 1 || typeof value.schedule_revision !== 'string' || !value.schedule_revision || !iso(value.created_at) || !iso(value.published_at) || value.live_updated_at !== null && !iso(value.live_updated_at) || Date.parse(value.created_at) > Date.now() + 120000 || !Array.isArray(value.matches))
         return json({ error: 'Invalid publication' }, 400);
     const { object, current } = await readCurrent(env), requestHash = hex(await crypto.subtle.digest('SHA-256', bytes));
     const ack = () => ({ source_id: current.cloud_source_id, sequence: current.cloud_sequence, version: current.descriptor.version });
@@ -207,6 +208,22 @@ async function cloudPublish(request, env) {
     if (patches.size !== base.matches.length || value.matches.length !== base.matches.length)
         return json({ error: 'Match identity mismatch' }, 409);
     const courts = new Set(base.courts.map(court => court.id)), activeCourts = new Set(), activeEntries = new Set();
+    let courtQueues = current?.court_queues;
+    if (Object.hasOwn(value, 'court_queues')) {
+        const queues = value.court_queues, seen = new Set();
+        if (!queues || typeof queues !== 'object' || Array.isArray(queues))
+            return json({error:'Invalid court queues'},400);
+        for (const [court, ids] of Object.entries(queues)) {
+            if (!courts.has(court) || !Array.isArray(ids) || ids.length > 3)
+                return json({error:'Invalid court queues'},400);
+            for (const id of ids) {
+                if (typeof id !== 'string' || seen.has(id) || !['planned','ready','in_progress'].includes(patches.get(id)?.status))
+                    return json({error:'Invalid court queue match'},400);
+                seen.add(id);
+            }
+        }
+        courtQueues = queues;
+    }
     const merged = structuredClone(base);
     for (const match of merged.matches) {
         const patch = patches.get(match.id), division = base.divisions.find(row => row.id === match.division_id);
@@ -265,7 +282,7 @@ async function cloudPublish(request, env) {
     nextDescriptor.snapshot_url = '/public/snapshots/' + merged.version + '.json';
     const now = new Date().toISOString();
     try {
-        await writeCurrent(env, { descriptor: nextDescriptor, synced_at: now, last_heartbeat_at: null, authority: 'cloud', cloud_source_id: value.source_id, cloud_sequence: value.sequence, cloud_request_hash: requestHash, cloud_encouragement_draws: value.encouragement_draws ?? [], schedule_published_at: value.published_at, live_updated_at: value.live_updated_at }, object);
+        await writeCurrent(env, { descriptor: nextDescriptor, synced_at: now, last_heartbeat_at: null, authority: 'cloud', cloud_source_id: value.source_id, cloud_sequence: value.sequence, cloud_request_hash: requestHash, cloud_encouragement_draws: value.encouragement_draws ?? [], court_queues: courtQueues, schedule_published_at: value.published_at, live_updated_at: value.live_updated_at }, object);
     }
     catch {
         return json({ error: 'Concurrent update; retry' }, 409);

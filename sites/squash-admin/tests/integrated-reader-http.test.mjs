@@ -13,6 +13,7 @@ test('admin results, advancement, correction and backup restoration reach the ac
  const head=JSON.parse(await readFile(join(readerRoot,'dist/public/version.json'),'utf8'));
  const template=JSON.parse(await readFile(join(readerRoot,'dist/public',head.snapshot_url),'utf8'));
  let schedule=fixture();
+ schedule.courts.push(...['c','d'].map(id=>({...schedule.courts[0],id,name:'Synthetic court '+id.toUpperCase()})));
  schedule.players.push({id:'p3',name:'SyntheticPlayer003',rest:0},{id:'p4',name:'SyntheticPlayer004',rest:0});
  schedule.entries=schedule.players.map((player,index)=>({id:'e'+(index+1),player_id:player.id}));
  schedule.matches.forEach(match=>match.allowed_outcomes=['played','walkover','retired','double_forfeit']);
@@ -49,13 +50,38 @@ test('admin results, advancement, correction and backup restoration reach the ac
  const db=await runtime.getD1Database('DB');for(const file of(await readdir('drizzle')).filter(file=>file.endsWith('.sql')).sort()){const sql=await readFile(join('drizzle',file),'utf8');await db.batch(sql.split('--> statement-breakpoint').map(statement=>db.prepare(statement.trim())));}
  let cookie='',csrf='';async function api(path,body){const headers={'oai-authenticated-user-id':'owner','oai-authenticated-user-email':'owner@example.test',Cookie:cookie};if(body!==undefined)Object.assign(headers,{Origin:origin,'Content-Type':'application/json','X-CSRF-Token':csrf});const response=await runtime.dispatchFetch(origin+'/api/'+path,{method:body===undefined?'GET':'POST',headers,body:JSON.stringify(body)});if(response.headers.get('set-cookie'))cookie=response.headers.get('set-cookie').split(';')[0];const value=await response.json();if(value.csrf)csrf=value.csrf;assert.equal(response.status,200,path+' '+JSON.stringify(value));return value;}
  async function publicState(){const response=await reader.fetch(new Request('https://workflow-reader.example.test/public/version.json'),readerEnv);const current=await response.json();return(await reader.fetch(new Request('https://workflow-reader.example.test'+current.snapshot_url),readerEnv)).json();}
+ async function publicBoard(){const response=await reader.fetch(new Request('https://workflow-reader.example.test/public/court-board.json'),readerEnv);assert.equal(response.status,200);return response.json();}
+ async function dispatch(match_id,court_id,position){const control=await api('control');return api('dispatch',{revision:control.revision,sequence:control.sequence,match_id,court_id,position});}
  async function publish(){const control=await api('control');await api('publish',{revision:control.revision,sequence:control.sequence});assert.equal((await api('control')).pending,false);}
  async function result(id,value){const control=await api('control');const plan=await api('result-preview',{revision:control.revision,sequence:control.sequence,match_id:id,result:value,reason:'Synthetic signed result sheet'});await api('result-confirm',{id:plan.id});assert.equal((await api('control')).pending,false);}
  await api('status');await api('import',schedule);
+ async function readerQueues(){return runtime.dispatchFetch(origin+'/api/court-board-queues');}
+ assert.equal((await readerQueues()).status,503);
  const rules={best_of:3,target:11,margin:2};
  offline=true;let queued=await api('control');await api('publish',{revision:queued.revision,sequence:queued.sequence});
+ const court=schedule.courts[0];
+ const code=id=>schedule.matches.find(match=>match.id===id).code;
+ assert.equal((await dispatch(roles.final,court.id,0)).pending,true);
+ assert.equal((await dispatch(roles.first,court.id,0)).pending,true);
+ assert.equal((await readerQueues()).status,503);
+ assert.equal((await publicBoard()).updated_at,null);
+ offline=false;await api('sync-retry',{});
+ let board=await publicBoard();
+ assert.deepEqual(board.courts.map(row=>row.name),schedule.courts.map(row=>row.name));
+ assert.equal(board.courts[0].current.code,code(roles.first));
+ assert.equal(board.courts[0].next.code,code(roles.final));
+ const queues=await readerQueues();
+ assert.equal(queues.status,200);
+ assert.deepEqual((await queues.json()).court_queues[court.id],[roles.first,roles.final]);
+ assert.equal((await dispatch(roles.final,court.id,0)).pending,false);
+ assert.equal((await publicBoard()).courts[0].current.code,code(roles.final));
+ await dispatch(roles.first,court.id,0);
+ offline=true;
  queued=await api('control');const queuedPlan=await api('result-preview',{revision:queued.revision,sequence:queued.sequence,match_id:roles.first,result:{rules,winner:'a',games:[{side_a:11,side_b:6},{side_a:11,side_b:7}]},reason:'Synthetic offline result'});await api('result-confirm',{id:queuedPlan.id});assert.equal((await api('control')).pending,true);
  offline=false;await api('sync-retry',{});assert.equal((await api('control')).pending,false);assert.equal((await publicState()).matches.find(match=>match.id===roles.first).result.winner_entry_id,expected.first);
+ board=await publicBoard();
+ assert.equal(board.courts[0].current.code,code(roles.final));
+ assert.equal(board.courts[0].next,null);
  await result(roles.second,{rules,winner:'a',outcome:'walkover',games:[]});
  let control=await api('control');const advancement=await api('advancement-preview',{revision:control.revision,sequence:control.sequence,reason:'Synthetic advancement review'});assert.equal(advancement.can_apply,true,JSON.stringify(advancement));await api('advancement-confirm',{id:advancement.id});assert.equal((await api('control')).has_unpublished,true);assert.ok((await api('control')).publication_review.changes.some(change=>change.kind==='identity'));await publish();
  assert.equal((await publicState()).matches.find(match=>match.id===roles.final).side_a.entry_id,expected.first);assert.equal((await publicState()).matches.find(match=>match.id===roles.final).side_b.entry_id,expected.second);

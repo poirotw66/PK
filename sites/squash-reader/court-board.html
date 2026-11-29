@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a1727">
+  <meta name="description" content="查看各場地已發布的目前場次、下一場和預定時間。">
+  <title>場館叫場看板</title>
+  <link rel="stylesheet" href="/court-board.css">
+  <script type="module" src="/court-board.mjs"></script>
+</head>
+<body>
+  <a class="skip-link" href="#courts">跳到場地</a>
+  <header class="board-header">
+    <h1>場館叫場看板</h1>
+    <div class="board-status">
+      <p id="status" role="status">正在讀取場地</p>
+      <p>最後更新 <time id="updated">—</time></p>
+    </div>
+    <button id="fullscreen" type="button" hidden>進入全螢幕</button>
+  </header>
+  <main id="courts" aria-label="場地場次" tabindex="-1"></main>
+  <template id="court">
+    <section class="court">
+      <h2></h2>
+      <div class="slots">
+        <div class="slot current">
+          <h3>目前場次</h3>
+          <p class="code"></p>
+          <p class="players" hidden></p>
+          <p class="planned" hidden>預定 <time></time></p>
+        </div>
+        <div class="slot">
+          <h3>下一場</h3>
+          <p class="code"></p>
+          <p class="players" hidden></p>
+          <p class="planned" hidden>預定 <time></time></p>
+        </div>
+      </div>
+    </section>
+  </template>
+</body>
+</html>

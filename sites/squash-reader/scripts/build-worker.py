@@ -17,6 +17,8 @@ head['snapshot_url']='/public/'+head['snapshot_url']
 from squash_scheduler.public_feed import PublicSnapshot
 schema=PublicSnapshot.model_json_schema()
 code='const ASSETS='+json.dumps(assets,separators=(',',':'))+';\nconst BOOTSTRAP='+json.dumps(head)+';\nconst SCHEMA='+json.dumps(schema)+';\n'
+board_bootstrap = root / 'court-board-bootstrap.json'
+code += 'const COURT_BOARD_BOOTSTRAP=' + json.dumps(json.loads(board_bootstrap.read_text()) if board_bootstrap.is_file() else None) + ';\n'
 prefix = f"workspaces/{head['workspace_id']}/"
 code += 'const STORAGE_PREFIX=' + json.dumps(prefix) + ';\n'
 code+=(dist/'ranking-rules.mjs').read_text().replace('export const ', 'const ')+'\n'+(root/'standings.mjs').read_text().replace('export function ', 'function ')+'\n'

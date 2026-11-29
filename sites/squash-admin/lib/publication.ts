@@ -36,7 +36,7 @@ async function canonical() {
 }
 function sourceId() { if (!env.PUBLISH_SOURCE_ID)
     throw new HttpError(503, "公開網站連線尚未設定。"); return env.PUBLISH_SOURCE_ID; }
-function dispatchPayload(publication: PublicationPayload, row: {
+export function dispatchPayload(publication: PublicationPayload, row: {
     sequence: number;
     schedule_revision: string;
     published_at: string;
