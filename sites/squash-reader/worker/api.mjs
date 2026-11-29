@@ -43,6 +43,35 @@ async function writeCurrent(env, current, previous) {
   if (!object) throw new Error('Concurrent update');
 }
 
+async function courtBoard(env) {
+  if (!env.BUCKET) return json({error:'Storage unavailable'},503);
+  const {current} = await readCurrent(env);
+  const seed = COURT_BOARD_BOOTSTRAP;
+  const matchesSeed = seed && current?.authority === 'cloud' && seed.version === current.descriptor.version &&
+    seed.sequence === current.cloud_sequence;
+  const queues = current?.court_queues ?? (matchesSeed ? seed.court_queues : null);
+  if (!queues) return json({updated_at:null,courts:[]});
+  const object = await env.BUCKET.get(STORAGE_PREFIX + 'snapshots/' + current.descriptor.version + '.json');
+  if (!object) return json({error:'Published snapshot unavailable'},503);
+  const snapshot = await object.json();
+  const matches = new Map(snapshot.matches.map(match => [match.id,match]));
+  const active = new Map(snapshot.matches.filter(match => match.status === 'in_progress').map(match => [match.court_id,match]));
+  function slot(match) {
+    if (!match) return null;
+    return {
+      code:match.code, side_a:match.side_a.name, side_b:match.side_b.name,
+      planned_start_at:match.planned_start_at, in_progress:match.status === 'in_progress',
+    };
+  }
+  const courts = snapshot.courts.map(court => {
+    const pending = (Object.hasOwn(queues,court.id) ? queues[court.id] : []).map(id => matches.get(id))
+      .filter(match => ['planned','ready'].includes(match?.status) && !match.result);
+    const playing = active.get(court.id);
+    return {name:court.name,current:slot(playing ?? pending.shift()),next:slot(pending[0])};
+  });
+  return json({updated_at:current.descriptor.updated_at,courts});
+}
+
 async function ingest(request, env, path) {
   if (!env.BUCKET) return json({error:'Storage unavailable'},503);
   if (Number(request.headers.get('Content-Length')) > 2_000_000) return json({error:'Payload too large'},413);
@@ -98,6 +127,7 @@ export async function handle(request, env) {
     return request.method === 'POST' ? ingest(request,env,path) : json({error:'Method not allowed'},405);
   }
   if (!['GET','HEAD'].includes(request.method)) return json({error:'Method not allowed'},405);
+  if(path==='/public/court-board.json')return courtBoard(env);
   if(path==='/public/live-scores.json')return publicLiveScores(env);
   if (['/public/version.json','/public/status.json'].includes(path)) {
     if (!env.BUCKET) return json({error:'Storage unavailable'},503);
@@ -112,7 +142,7 @@ export async function handle(request, env) {
     const object=await env.BUCKET?.get(STORAGE_PREFIX+path.slice('/public/'.length));
     if (object) return new Response(request.method==='HEAD' ? null : object.body,{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'public, max-age=31536000, immutable'}});
   }
-  const pages={'/':'schedule','/live':'results','/results':'results','/schedule':'schedule','/brackets':'bracket','/standings':'bracket'};
+  const pages={'/':'schedule','/live':'results','/results':'results','/schedule':'schedule','/brackets':'bracket','/standings':'bracket','/court-board':'court-board'};
   const page=pages[path.replace(/\/$/,'')||'/'];
   const asset=ASSETS[page?'/pages/'+page+'.html':path];
   if (!asset) return json({error:'Not found'},404);

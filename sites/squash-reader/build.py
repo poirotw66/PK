@@ -132,6 +132,9 @@ def main() -> None:
     script = replace_once(script, "  if (!content.children.length) content.append", "  if (page === 'results' && !matches.length) content.append(panel('尚無已確認的完賽成績', '後台確認成績後會顯示於此，也可調整日期、組別或搜尋條件。'));\n  if (!content.children.length) content.append")
     (dist / "index.html").write_text(html, encoding="utf-8")
     (dist / "pages").mkdir(exist_ok=True)
+    copyfile(root / "court-board.html", dist / "pages/court-board.html")
+    for name in ("court-board.css", "court-board.mjs"):
+        copyfile(root / name, dist / name)
     for page, title in {"results":"完賽成績", "schedule":"預定時間", "bracket":"各組賽程", "standings":"各組賽程"}.items():
         document = html.replace('data-page="schedule"', f'data-page="{page}"').replace('<h1 id="hero-title">預定時間</h1>', f'<h1 id="hero-title">{title}</h1>')
         (dist / "pages" / (page + ".html")).write_text(document, encoding="utf-8")

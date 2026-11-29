@@ -1,6 +1,6 @@
 import { getEncouragementStatus, previewEncouragement, confirmEncouragement } from "../../../lib/encouragement";
 import { previewCoachRules, confirmCoachRules } from "../../../lib/coach-rules";
-import { saveDispatch } from "../../../lib/dispatch";
+import { publishedDispatchQueues, saveDispatch } from "../../../lib/dispatch";
 import { quickResult } from "../../../lib/quick-result";
 import { exportBackup, previewBackup, confirmBackup } from "../../../lib/backup";
 import { previewAdvancement, confirmAdvancement } from "../../../lib/advancement";
@@ -75,6 +75,7 @@ async function current() {
 async function handle(request: Request) {
     const path = new URL(request.url).pathname.replace(/^\/api\//, "");
     if (path === "sync-service") return json(await retryPublicSync(request));
+    if (path === "court-board-queues" && request.method === "GET") return json(await publishedDispatchQueues());
     const db = database();
     if (request.method === "GET" && (path === "status" || path === "ipad")) {
         const user = await identity();
@@ -153,7 +154,11 @@ async function handle(request: Request) {
         const input = await body(request);
         return json(path === "coach-rules-preview" ? await previewCoachRules(input, active.id) : await confirmCoachRules(input, active.id, account.actor));
     }
-    if (path === "dispatch") return json(await saveDispatch(await body(request),account.actor));
+    if (path === "dispatch") {
+        await saveDispatch(await body(request), account.actor);
+        await flushPublication();
+        return json(await controlState());
+    }
     if (path === "quick-result") return json(await quickResult(await body(request),account.actor,account.kind==="primary"));
     if (path === "result-preview") return json(await previewResult(await body(request), active.id, account.kind === "primary"));
     if (path === "result-confirm") { const saved = await confirmResult(await body(request), active.id, account.actor, account.kind === "primary"); await flushPublication(); return json(saved); }

@@ -27,6 +27,12 @@ A monotonic source sequence and conditional R2 pointer prevent replay and concur
 
 The reader polls for published updates every ten seconds. If the connection fails, it keeps the last successfully loaded data and shows the connection status.
 
+### Venue call board
+
+Open `/court-board` on the venue display, then select `進入全螢幕`. Each court shows its current and next match in the published dispatch order, with original scheduled times in Asia/Taipei. An explicitly started match appears first on its active court. Completing a match advances the published queue. The page retains the last loaded board and its publication time if the connection drops.
+
+Deploy the reader before the admin so it accepts the `court_queues` publication field. For a previously published event, an optional Site-local `court-board-bootstrap.json` can pair the acknowledged queues from `/api/court-board-queues` with the exact public snapshot `version`. The board uses this seed only for that version and sequence. Later updates carry the queues in the publication itself.
+
 `node --test tests/*.test.mjs` checks the built Worker. Local preview supports `PORT` (default 8780) and an optional `PREVIEW_SNAPSHOT` file for matching synthetic integration fixtures. Preview secrets are test-only literals and are never used in production.
 
 ## Schedule, results, and group standings

@@ -89,6 +89,54 @@ const cloudEnv=()=>({...env(),CLOUD_PUBLISH_SECRET:'cloud-test-only',PUBLISH_SOU
 function publication(sequence=1){const now=new Date().toISOString();return {source_id:'test-source',sequence,schedule_revision:'cloud-revision',published_at:now,live_updated_at:null,created_at:now,matches:snapshot.matches.map(match=>({id:match.id,code:match.code,division:snapshot.divisions.find(d=>d.id===match.division_id).name,side_a:match.side_a.resolution==='pending'?'Pending qualification':match.side_a.name,side_b:match.side_b.resolution==='pending'?'Pending qualification':match.side_b.name,status:match.status,court_id:match.court_id,planned_start_at:match.planned_start_at?new Date(match.planned_start_at).toISOString():null,started_at:match.started_at}))};}
 async function cloud(value,e,timestamp=String(Math.floor(Date.now()/1000))){const raw=JSON.stringify(value),key=await crypto.subtle.importKey('raw',new TextEncoder().encode(e.CLOUD_PUBLISH_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);const signature=Buffer.from(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(timestamp+'\n/sync/cloud-publish\n'+raw))).toString('hex');return worker.fetch(new Request('https://example.test/sync/cloud-publish',{method:'POST',body:raw,headers:{'X-Sync-Time':timestamp,'X-Sync-Signature':signature}}),e);}
 async function published(e){const head=await(await get('/public/version.json',e)).json();return (await get(head.snapshot_url,e)).json();}
+test('court board reads published queue order and advances after completion', async () => {
+ const e=cloudEnv(), path='/public/court-board.json';
+ assert.deepEqual(await (await get(path,e)).json(),{updated_at:null,courts:[]});
+ assert.equal((await get('/court-board/',e)).status,200);
+ assert.equal((await worker.fetch(new Request('https://example.test'+path,{method:'POST'}),e)).status,405);
+ const first=publication(), court=snapshot.courts[0];
+ const planned=first.matches.filter(match=>match.status==='planned'&&match.planned_start_at)
+   .sort((a,b)=>a.planned_start_at.localeCompare(b.planned_start_at));
+ const early=planned[0], later=planned.find(match=>match.planned_start_at>early.planned_start_at);
+ assert.ok(later);
+ first.court_queues={[court.id]:[later.id,early.id]};
+ assert.equal((await cloud(first,e)).status,200);
+ let board=await (await get(path,e)).json();
+ assert.equal(board.updated_at,first.created_at);
+ assert.equal(board.courts[0].current.code,later.code);
+ assert.equal(board.courts[0].next.code,early.code);
+ assert.equal(new Date(board.courts[0].current.planned_start_at).toISOString(),later.planned_start_at);
+ assert.deepEqual(Object.keys(board.courts[0].current).sort(),['code','in_progress','planned_start_at','side_a','side_b']);
+ assert.equal(board.courts[1].current,null);
+ const duplicate={...publication(2),court_queues:{[court.id]:[early.id],[snapshot.courts[1].id]:[early.id]}};
+ assert.equal((await cloud(duplicate,e)).status,400);
+ const olderSender=publication(2);
+ olderSender.matches.find(match=>match.id===later.id).status='completed';
+ assert.equal((await cloud(olderSender,e)).status,200);
+ board=await (await get(path,e)).json();
+ assert.equal(board.courts[0].current.code,early.code);
+ assert.equal(board.courts[0].next,null);
+ const cleared={...olderSender,sequence:3,court_queues:{}};
+ assert.equal((await cloud(cleared,e)).status,200);
+ assert.equal((await (await get(path,e)).json()).courts[0].current,null);
+});
+test('court board reads legacy queues only for the matching snapshot and sequence', async () => {
+ const e=cloudEnv(), p=publication(), path='/public/court-board.json';
+ assert.equal((await cloud(p,e)).status,200);
+ const {version} = await (await get('/public/version.json',e)).json();
+ async function seededBoard(seed) {
+  const source=moduleText.replace('const COURT_BOARD_BOOTSTRAP=null;', 'const COURT_BOARD_BOOTSTRAP='+JSON.stringify(seed)+';');
+  assert.notEqual(source,moduleText);
+  const {default:seeded}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+  return (await seeded.fetch(new Request('https://example.test'+path),e)).json();
+ }
+ const seed={version,sequence:1,court_queues:{[snapshot.courts[0].id]:[p.matches[0].id]}};
+ assert.deepEqual(await seededBoard({...seed,sequence:2}),{updated_at:null,courts:[]});
+ assert.deepEqual(await seededBoard({...seed,version:'other'}),{updated_at:null,courts:[]});
+ assert.equal((await seededBoard(seed)).courts[0].current.code,p.matches[0].code);
+ assert.equal((await cloud({...p,sequence:2,court_queues:{}},e)).status,200);
+ assert.equal((await seededBoard(seed)).courts[0].current,null);
+});
 test('cloud publication preserves public identities, metadata and prevents legacy overwrite',async()=>{
  const e=cloudEnv(),p=publication();const response=await cloud(p,e);assert.equal(response.status,200,JSON.stringify(await response.clone().json()));
  const result=await published(e);assert.equal(result.matches.length,snapshot.matches.length);assert.deepEqual(result.divisions,snapshot.divisions);assert.deepEqual(result.standings,snapshot.standings);assert.deepEqual(result.matches[0].side_a,snapshot.matches[0].side_a);

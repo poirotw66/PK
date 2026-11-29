@@ -1,4 +1,5 @@
 import { resolvedEntryIds } from "./advancement-model";
+import { dispatchQueues } from "./dispatch-model";
 import { validateResult } from "./scoring";
 import type { ScoringResult } from "./scoring";
 import type { Tournament } from "./schedule/schema";
@@ -18,6 +19,7 @@ export type PublicationPayload = {
     live: LiveState;
 };
 export type PublicEnvelope = {
+    court_queues?: Record<string, string[]>;
     encouragement_draws?: NonNullable<Tournament["encouragement_draws"]>;
     operation?: { kind: "reviewed-update" | "restore"; base_sequence: number };
     source_id: string;
@@ -44,9 +46,9 @@ export type PublicEnvelope = {
 export function emptyLive(state: Tournament): LiveState {
     return { courts: Object.fromEntries(state.courts.map(court => [court.id, { match_id: null, started_at: null, previous_status: null }])), starts: {} };
 }
-export function envelope(payload: PublicationPayload, metadata: Omit<PublicEnvelope, "matches">): PublicEnvelope {
+export function envelope(payload: PublicationPayload, metadata: Omit<PublicEnvelope, "matches" | "court_queues">): PublicEnvelope {
     const runningCourts = new Map(Object.entries(payload.live.courts).flatMap(([court, live]) => live.match_id ? [[live.match_id, court] as const] : []));
-    return { ...metadata, ...(payload.schedule.encouragement_draws?.length ? { encouragement_draws: payload.schedule.encouragement_draws } : {}), matches: payload.schedule.matches.map(match => ({
+    return { ...metadata, court_queues: dispatchQueues(payload.schedule, payload.live.queues), ...(payload.schedule.encouragement_draws?.length ? { encouragement_draws: payload.schedule.encouragement_draws } : {}), matches: payload.schedule.matches.map(match => ({
             id: match.id, code: match.code, division: match.division, side_a: match.side_a, side_b: match.side_b, status: match.status,
             ...(match.slots ? { side_a_entry_id: resolvedEntryIds(payload.schedule, match).a, side_b_entry_id: resolvedEntryIds(payload.schedule, match).b } : {}),
             court_id: runningCourts.get(match.id) ?? match.assignment?.court ?? null,

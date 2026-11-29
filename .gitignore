@@ -3,6 +3,7 @@
 **/tournaments/
 **/dist/
 **/public-documents/
+/sites/squash-reader/court-board-bootstrap.json
 **/evidence/
 **/private/
 **/.openai/
