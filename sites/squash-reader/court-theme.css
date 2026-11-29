@@ -101,7 +101,7 @@ body.schedule-first{background:var(--pk-paper);color:var(--pk-ink);font-family:I
  .schedule-first .match-hero .page-description{display:none}
  .schedule-first .match-hero{gap:12px}.schedule-first .event-name{margin-bottom:8px}.schedule-first .match-hero h1{margin-bottom:8px}
  .schedule-first .page-disclaimer{font-size:13px}.schedule-first .ticket-planned{font-size:14px}.schedule-first .day-caption{font-size:14px}
- .page-dock{background:#fff;border-top:1px solid var(--pk-line);padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom));gap:8px;box-shadow:0 -4px 16px #152e2905}
- .page-dock a{font-size:15px;min-height:48px;padding:10px 8px;border-radius:8px;color:var(--pk-muted);font-weight:650}
+ .page-dock{background:#fff;border-top:1px solid var(--pk-line);padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px #152e2905}
+ .page-dock a{font-size:15px;min-height:48px;padding:10px 2px;border-radius:8px;color:var(--pk-muted);font-weight:650}
  .page-dock a[aria-current=page]{background:var(--pk-ink);color:var(--pk-lime)}
 }
